@@ -152,20 +152,13 @@ document.addEventListener('DOMContentLoaded', () => {
         return { dayIndex, periods };
     }
 
-    function addCourseAuto() {
-        const text = rawInput.value.trim();
-        if (!text) {
-            showToast('강의 정보를 입력해 주세요.');
-            return;
-        }
-
+    // 한 줄을 해석해서 { data } 또는 { error } 반환
+    function parseLine(text) {
         const separator = separatorSelect.value;
         const parts = text.split(separator).map(s => s.trim()).filter(s => s !== '');
-        
         const currentOrder = [...sortableList.querySelectorAll('.sortable-item')].map(item => item.dataset.type);
-        
+
         let courseData = { name: '', place: '', timeStr: '' };
-        
         currentOrder.forEach((type, index) => {
             if (parts[index]) {
                 if (type === 'name') courseData.name = parts[index];
@@ -175,33 +168,79 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         if (!courseData.name || !courseData.timeStr) {
-            showToast('데이터 형식이 맞지 않습니다. 순서와 구분자를 확인해 주세요.');
-            return;
+            return { error: '데이터 형식이 맞지 않습니다. 순서와 구분자를 확인해 주세요.' };
         }
 
         const parsedTime = parseTimeData(courseData.timeStr);
         if (!parsedTime || parsedTime.periods.length === 0) {
-            showToast('시간을 인식할 수 없습니다. (예: 월 09:00~11:00)');
-            return;
+            return { error: '시간을 인식할 수 없습니다. (예: 월 09:00~11:00)' };
         }
 
-        // 해당 과목 전용 파스텔 컬러 추출
-        const bgAccent = getCourseColor(courseData.name);
+        return { data: courseData, parsedTime };
+    }
 
+    // 파싱된 강의를 시간표에 채우기
+    function fillCourse(courseData, parsedTime) {
+        const bgAccent = getCourseColor(courseData.name);
         parsedTime.periods.forEach(period => {
             const targetCell = document.querySelector(`td[data-day="${parsedTime.dayIndex}"][data-time="${period}"]`);
             if (targetCell) {
-                targetCell.innerHTML = `${courseData.name}<span class="course-place">${courseData.place}</span>`;
+                targetCell.innerHTML = '';
+                targetCell.appendChild(document.createTextNode(courseData.name));
+                const placeSpan = document.createElement('span');
+                placeSpan.className = 'course-place';
+                placeSpan.textContent = courseData.place;
+                targetCell.appendChild(placeSpan);
                 targetCell.style.backgroundColor = bgAccent;
                 targetCell.classList.add('filled');
             }
         });
+    }
 
-        rawInput.value = '';
+    function addCourseAuto() {
+        // 여러 줄 붙여넣기 지원: 줄바꿈 기준으로 분리, 빈 줄은 무시
+        const lines = rawInput.value
+            .split(/\r?\n/)
+            .map(line => line.trim())
+            .filter(line => line !== '');
+
+        if (lines.length === 0) {
+            showToast('강의 정보를 입력해 주세요.');
+            return;
+        }
+
+        const failedLines = [];
+        let successCount = 0;
+        let firstError = '';
+
+        lines.forEach(line => {
+            const result = parseLine(line);
+            if (result.error) {
+                failedLines.push(line);
+                if (!firstError) firstError = result.error;
+            } else {
+                fillCourse(result.data, result.parsedTime);
+                successCount++;
+            }
+        });
+
+        // 실패한 줄만 입력창에 남겨서 수정 후 다시 시도할 수 있게 함
+        rawInput.value = failedLines.join('\n');
+
+        if (failedLines.length === 0) {
+            if (lines.length > 1) showToast(`${successCount}개 강의를 추가했습니다.`);
+        } else if (lines.length === 1) {
+            showToast(firstError);
+        } else {
+            showToast(`${successCount}개 추가, ${failedLines.length}줄 실패. 남은 줄을 확인해 주세요.`);
+        }
     }
 
     addBtn.addEventListener('click', addCourseAuto);
-    rawInput.addEventListener('keypress', (e) => {
-        if (e.key === 'Enter') addCourseAuto();
+    rawInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+            e.preventDefault();
+            addCourseAuto();
+        }
     });
 });
