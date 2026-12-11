@@ -102,6 +102,10 @@ input:focus, textarea:focus {
 }
 
 textarea {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
     resize: vertical;
     min-height: 48px;
     line-height: 1.5;
