@@ -1,5 +1,7 @@
 # 시간표 생성기 (Smart Timetable Generator) - Specification
 
+https://yejunbeck.github.io/ai-course/week15/index.html
+
 ## 1. 개요
 강의 정보(강의명, 장소, 시간)를 한 줄 텍스트로 붙여넣기만 하면 주간 시간표에 자동으로 배치해 주는 모바일 대응 웹 페이지입니다. 로그인, 회원가입, 다운로드 없이 브라우저에서 바로 사용할 수 있습니다.
 
